@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Suburgia Burger Catch</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background-color:#5e2a1f;font-family:"Arial Black",Impact,"Segoe UI",system-ui,sans-serif;color:#fff;height:100dvh;overflow:hidden}
+#app{position:fixed;inset:0;z-index:1}
+#card{position:absolute;inset:0}
+header{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;z-index:3;display:flex;justify-content:space-between;align-items:center}
+.hl{display:flex;align-items:center;gap:8px}.logo{height:40px;width:auto;display:block}
+.brand{font-size:17px;line-height:.95;letter-spacing:-.5px;color:#fff}.brand i{color:#ffd400;font-style:normal}
+.pill{background:#ffd400;color:#141414;border-radius:99px;padding:8px 14px;font-size:14px}
+#prog{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 52px);left:10px;right:10px;z-index:3;display:flex;gap:4px}
+#prog span{flex:1;text-align:center;font-size:10px;border-radius:10px;padding:4px 0;background:#2a2a2a;color:#9a9a9a;line-height:1.1}
+#prog b{display:block;font-size:9px;font-weight:700}
+#prog .d{background:#ffd400;color:#141414}#prog .c{background:#141414;outline:2px solid #ffd400;color:#ffd400}
+#stage{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;touch-action:none;user-select:none}
+#wrap{position:relative;z-index:1}
+#floor{position:fixed;left:0;right:0;bottom:0;top:90%;background:#1c1c1c;border-top:6px solid #ffd400;z-index:0}
+canvas{width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;display:none;align-items:flex-end;justify-content:center;padding:8px 8px max(8px,env(safe-area-inset-bottom))}
+#ov.m{align-items:center}
+.box{background:#1d1d1d;border:3px solid #ffd400;border-radius:22px;padding:14px;text-align:center;width:100%;box-shadow:0 5px 0 #b38a00;color:#fff}
+.box h2{font-size:22px;color:#ffd400;line-height:1.05}
+.box p{font-size:13px;font-family:system-ui,sans-serif;font-weight:600;margin:6px 0}
+#code{width:100%;font:inherit;font-size:16px;text-align:center;letter-spacing:2px;text-transform:uppercase;border:3px solid #ffd400;border-radius:99px;padding:10px;margin:4px 0;background:#111;color:#ffd400;outline:none}
+button{font:inherit;font-size:16px;background:#ffd400;color:#141414;border:0;border-radius:99px;padding:12px 24px;box-shadow:0 4px 0 #b38a00;cursor:pointer;margin:4px}
+button.s{background:#fff;color:#141414;box-shadow:0 4px 0 #9a9a9a}
+.code{display:inline-block;background:#111;border:2px dashed #ffd400;border-radius:12px;padding:8px 14px;font-size:17px;color:#ffd400;margin:6px 0}
+#fb{position:absolute;left:0;right:0;top:32%;text-align:center;color:#ffd400;font-size:25px;text-shadow:0 2px 0 #000,0 0 8px #000;pointer-events:none;opacity:0}
+#fb.go{animation:pop .9s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.5)}20%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-30px)}}
+</style>
+</head>
+<body>
+<div id="floor"></div>
+<div id="app"><div id="card">
+  <header><div class="hl"><img id="lg" class="logo" alt="Logo"><div class="brand">SUBURGIA<br><i>BURGER CATCH</i></div></div><div class="pill" id="att">Attempt 1/3</div></header>
+  <div id="prog"></div>
+  <div id="stage"><div id="wrap"><canvas id="c"></canvas><div id="fb">PERFECT CATCH! 100%</div><div id="ov"></div></div></div>
+</div></div>
+<script>
+/* ===== Burger Catch Challenge — precision burger-building game ===== */
+const W=400;let H=600;          // logical game size (scaled by CSS)
+const TOL=13;               // Perfect Catch Zone: |ingredient centre - catcher centre| <= 13px
+const SPEED=170;            // fall speed (same every attempt)
+// Every ingredient enters from a random side and lands at a NEW random spot each time (no memorising)
+let lastL=W/2;
+let BASEY=H-48;const N=7;
+const $=s=>document.querySelector(s),cv=$('#c'),ctx=cv.getContext('2d');
+// Game height adapts to the screen shape, so on a phone the game fills the WHOLE screen
+function setSize(){H=Math.max(560,Math.min(900,Math.round(W*innerHeight/innerWidth)));BASEY=H-48;cv.width=W*2;cv.height=H*2;ctx.setTransform(2,0,0,2,0,0);}
+setSize();
+
+function rr(x,y,w,h,r,f){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=f;ctx.fill();}
+function sauce(x,y,w,h,c){rr(x-w/2,y,w,h-2,4,c);ctx.fillStyle=c;for(const k of[-30,-4,24]){ctx.beginPath();ctx.arc(x+k,y+h-2,4,0,7);ctx.fill();}}
+
+// Fixed ingredient sequence (h = layer height, w = width, d = draw fn; y = top of layer)
+const ING=[
+{n:'Bottom Bun',s:'Bun',h:20,w:112,d:(x,y,w,h)=>{rr(x-w/2,y,w,h,[5,5,14,14],'#e58f2a');rr(x-w/2+6,y+3,w-12,4,2,'rgba(255,255,255,.28)');}},
+{n:'Sauce',s:'Sauce',h:9,w:104,d:(x,y,w,h)=>sauce(x,y,w,h,'#c81e0e')},
+{n:'Beef Patty',s:'Patty',h:20,w:114,d:(x,y,w,h)=>{rr(x-w/2,y,w,h,9,'#5a2e1a');ctx.fillStyle='#7a4428';for(let i=0;i<9;i++)ctx.fillRect(x-w/2+10+i*11,y+5+(i%2)*6,5,3);}},
+{n:'Lettuce',s:'Lettuce',h:12,w:126,d:(x,y,w,h)=>{ctx.fillStyle='#62b83a';ctx.fillRect(x-w/2+4,y+4,w-8,h-4);for(let i=0;i<9;i++){ctx.beginPath();ctx.arc(x-w/2+8+i*(w-16)/8,y+6,7,0,7);ctx.fill();}}},
+{n:'Cheese',s:'Cheese',h:9,w:116,d:(x,y,w,h)=>{rr(x-w/2,y,w,h-3,2,'#ffc61a');ctx.beginPath();ctx.moveTo(x-w/2+14,y+h-3);ctx.lineTo(x-w/2+34,y+h-3);ctx.lineTo(x-w/2+24,y+h+7);ctx.fill();}},
+{n:'Sauce',s:'Sauce',h:9,w:104,d:(x,y,w,h)=>sauce(x,y,w,h,'#f2b705')},
+{n:'Top Bun',s:'Top',h:34,w:112,d:(x,y,w,h)=>{ctx.beginPath();ctx.moveTo(x-w/2,y+h);ctx.bezierCurveTo(x-w/2,y-10,x+w/2,y-10,x+w/2,y+h);ctx.closePath();ctx.fillStyle='#e58f2a';ctx.fill();ctx.fillStyle='#fff3d6';for(const [a,b] of[[-28,12],[-8,7],[14,10],[30,18],[-18,22],[6,22]]){ctx.beginPath();ctx.ellipse(x+a,y+b,3.5,2,.5,0,7);ctx.fill();}}}
+];
+const ALL=[0,1,2,3,4,5,6];
+
+function drawStack(x,base,list){rr(x-54,base,108,12,6,'#ffd400');let y=base;for(const i of list){const g=ING[i];y-=g.h;g.d(x,y,g.w,g.h);}}
+function bg(){ctx.clearRect(0,0,W,H);}   // wall + floor are drawn by the page itself (full screen)
+
+const LOGO='data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMDAgMTMwJz48cmVjdCB3aWR0aD0nMjAwJyBoZWlnaHQ9JzEzMCcgcng9JzE2JyBmaWxsPScjMGQwZDBkJyBzdHJva2U9JyNmZmQ0MDAnIHN0cm9rZS13aWR0aD0nMycvPjxnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2ZmZDQwMCcgc3Ryb2tlLXdpZHRoPSc0JyBzdHJva2UtbGluZWNhcD0ncm91bmQnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnPjxwYXRoIGQ9J002MCA1MlE2MCAxNiAxMDAgMTZRMTQwIDE2IDE0MCA1MlonLz48cGF0aCBkPSdNNTggNjNxMTAgNiAyMCAwdDIwIDB0MjAgMHQyMCAwJy8+PHBhdGggZD0nTTYyIDczaDc2Jy8+PHBhdGggZD0nTTYyIDgzaDc2cTAgMTAtMTIgMTBoLTUycS0xMiAwLTEyLTEwWicvPjwvZz48ZyBmaWxsPScjZmZkNDAwJz48ZWxsaXBzZSBjeD0nODYnIGN5PSczMicgcng9JzMnIHJ5PScyJy8+PGVsbGlwc2UgY3g9JzEwMCcgY3k9JzI2JyByeD0nMycgcnk9JzInLz48ZWxsaXBzZSBjeD0nMTE0JyBjeT0nMzInIHJ4PSczJyByeT0nMicvPjxlbGxpcHNlIGN4PSc5NCcgY3k9JzQyJyByeD0nMycgcnk9JzInLz48ZWxsaXBzZSBjeD0nMTA4JyBjeT0nNDInIHJ4PSczJyByeT0nMicvPjwvZz48dGV4dCB4PScxMDAnIHk9JzExOScgdGV4dC1hbmNob3I9J21pZGRsZScgZm9udC1mYW1pbHk9J0FyaWFsIEJsYWNrLEltcGFjdCxzYW5zLXNlcmlmJyBmb250LXdlaWdodD0nOTAwJyBmb250LXNpemU9JzI1JyBmaWxsPScjZmZkNDAwJz5TVUJVUkdJQTwvdGV4dD48L3N2Zz4=';
+$('#lg').src=LOGO;
+/* ===== State ===== */
+let st='idle',att=1,stack=[],cur=null,cat={x:W/2},tx=null,delay=0,keys={},conf=[],shake=0,vb=235,code='',last=0;
+const stackTop=()=>BASEY-stack.reduce((s,i)=>s+ING[i].h,0);
+
+// sound (WebAudio, no files)
+let ac;function beep(f,d,ty='sine',v=.15,s=0){try{ac=ac||new(window.AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+s;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);}catch(e){}}
+
+/* ===== UI ===== */
+function ui(){$('#att').textContent=`Attempt ${att}/3`;[...$('#prog').children].forEach((e,i)=>e.className=i<stack.length?'d':(i===stack.length&&st==='play'?'c':''));}
+function show(html,modal){const o=$('#ov');o.innerHTML=`<div class="box">${html}</div>`;o.className=modal?'m':'';o.style.display='flex';}
+function hide(){$('#ov').style.display='none';}
+function startAttempt(){stack=[];cur=null;st='play';cat.x=W/2;lastL=W/2;tx=null;delay=.7;hide();ui();}
+
+function perfect(){const f=$('#fb');f.className='';void f.offsetWidth;f.className='go';beep(660,.12,'triangle');beep(880,.18,'triangle',.15,.1);}
+
+function fail(){
+  st='fail';const g=ING[cur.i];cur.y=stackTop()-g.h;shake=.4;beep(150,.45,'sawtooth',.12);ui();
+  const left=3-att,info=`<p>Missed: <b>${g.n}</b> &middot; Caught ${stack.length}/7 perfectly</p>`;
+  if(left>0)show(`<h2>NOT PERFECT! TRY AGAIN</h2>${info}<p>Attempts left: ${left}</p><button data-a="retry">TRY AGAIN</button>`,1);
+  else show(`<h2>GAME OVER</h2><p>YOU RAN OUT OF ATTEMPTS</p>${info}<button data-a="again">PLAY AGAIN</button>`,1);
+}
+function win(){
+  st='win';cur=null;ui();
+  code='SUB10-'+Math.random().toString(36).slice(2,6).toUpperCase();
+  conf=Array.from({length:110},()=>({x:Math.random()*W,y:-Math.random()*H,vx:(Math.random()-.5)*40,vy:70+Math.random()*120,c:['#ffd400','#ffffff','#e58f2a','#b0503a','#ffc61a'][Math.random()*5|0],r:Math.random()*6}));
+  [523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.15,i*.12));
+  show(`<h2>PERFECT BURGER! YOU WON!</h2><p>CONGRATULATIONS! YOU BUILT THE PERFECT BURGER!</p><p>YOU WON 10% OFF!</p><div class="code">YOUR COUPON: <span>${code}</span></div><br><button data-a="copy">COPY COUPON</button><button class="s" data-a="again">PLAY AGAIN</button><p style="font-size:11px;opacity:.7">Demo coupon only — not connected to any real order or payment system.</p>`);
+}
+
+/* ===== Order-code system (DEMO) =====
+   Customers get a code after ordering and must enter it to play. One code = one game (3 attempts).
+   Demo: codes live in this file and "used" is remembered in the browser.
+   Real version: replace checkCode() with a fetch() to your n8n webhook (server checks + marks the code as used). */
+const DEMO_CODES=['SB-1001','SB-1002','SB-1003','SB-1004','SB-1005','SB-1006','SB-1007','SB-1008','SB-1009','SB-1010','SB-2001','SB-2002','SB-2003','SB-2004','SB-2005','SB-3001','SB-3002','SB-3003','SB-3004','SB-3005'];
+const USED_KEY='sb_used_codes';
+function usedList(){try{return JSON.parse(localStorage.getItem(USED_KEY)||'[]');}catch(e){return[];}}
+function markUsed(c){try{const u=usedList();u.push(c);localStorage.setItem(USED_KEY,JSON.stringify(u));}catch(e){}}
+async function checkCode(c){
+  if(!DEMO_CODES.includes(c))return{ok:false,msg:'Invalid code. Please check your order code.'};
+  if(usedList().includes(c))return{ok:false,msg:'This code has already been used.'};
+  markUsed(c);return{ok:true};
+}
+function showWelcome(){
+  st='idle';att=1;stack=[];cur=null;conf=[];hide();ui();
+  show(`<img class="logo" style="height:74px;margin:0 auto 2px" src="${LOGO}" alt="Logo"><h2>SUBURGIA<br>BURGER CATCH</h2><p>Catch all 7 ingredients in order. Every catch must be 100% PERFECT. 3 attempts — win 10% OFF!</p><input id="code" placeholder="ENTER YOUR ORDER CODE" autocomplete="off" maxlength="20"><p id="err" style="color:#ff7a66;min-height:16px;margin:2px 0"></p><button data-a="start">START GAME</button>`,1);
+}
+
+/* ===== Core logic: collision + Perfect Catch check ===== */
+function newIng(){
+  const i=stack.length,y0=-60;let xL;
+  do{xL=90+Math.random()*220;}while(Math.abs(xL-lastL)<70);   // always a different, reachable landing spot
+  lastL=xL;
+  const x0=Math.random()<.5?60+Math.random()*30:310+Math.random()*30;          // random entry side
+  const A=(Math.random()<.5?-1:1)*(50+Math.random()*25);                       // random curve
+  return{i,t:0,y:y0,y0,yL:stackTop()-ING[i].h,x:x0,x0,xL,A};
+}
+function land(){
+  // ingredient reached the top of the stack: only a 100% aligned catch succeeds
+  if(Math.abs(cur.x-cat.x)<=TOL){stack.push(cur.i);cur=null;perfect();if(stack.length===N)win();else{delay=.45;ui();}}
+  else fail();
+}
+function update(dt){
+  vb+=((st==='play'||st==='fail'?BASEY:235)-vb)*Math.min(1,dt*6);
+  if(shake>0)shake-=dt;
+  if(st==='play'){
+    const v=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+    if(v){tx=null;cat.x+=v*400*dt;}else if(tx!==null)cat.x=tx;
+    cat.x=Math.max(54,Math.min(W-54,cat.x));
+    if(delay>0){delay-=dt;if(delay<=0)cur=newIng();}   // next ingredient only after previous caught
+    else if(cur){cur.t+=dt;cur.y+=SPEED*dt;const p=Math.min(1,(cur.y-cur.y0)/(cur.yL-cur.y0));cur.x=cur.x0+(cur.xL-cur.x0)*p+cur.A*Math.sin(2*Math.PI*p);if(cur.y+ING[cur.i].h>=stackTop())land();}
+  }
+  if(st==='win'){cat.x+=(W/2-cat.x)*Math.min(1,dt*5);for(const p of conf){p.y+=p.vy*dt;p.x+=p.vx*dt;if(p.y>H)p.y=-10;}}
+}
+function render(){
+  ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*14*shake,0);bg();
+  if(st==='idle')drawStack(W/2,vb+Math.sin(performance.now()/400)*4,ALL);
+  else if(st==='win')drawStack(cat.x,vb,stack);
+  else{
+    drawStack(cat.x,vb,stack);if(cur){const g=ING[cur.i];g.d(cur.x,cur.y,g.w,g.h);}
+  }
+  for(const p of conf){ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,p.r+3);}
+  ctx.restore();
+}
+function loop(ts){const dt=Math.min(.04,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(loop);}
+
+/* ===== Controls ===== */
+addEventListener('keydown',e=>{if(/^Arrow/.test(e.key))e.preventDefault();keys[e.key]=1;});
+addEventListener('keyup',e=>delete keys[e.key]);
+const mv=e=>{const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W;};   // mouse + touch drag
+$('#stage').addEventListener('pointermove',mv);$('#stage').addEventListener('pointerdown',mv);
+$('#ov').addEventListener('click',e=>{
+  const a=e.target.dataset.a;if(!a)return;
+  if(a==='again'){showWelcome();}   // a new game needs a new order code
+  else if(a==='start'){
+    const b=e.target,err=$('#err'),c=$('#code').value.trim().toUpperCase();
+    if(!c){err.textContent='Please enter your order code.';return;}
+    b.disabled=true;
+    checkCode(c).then(r=>{if(r.ok){att=1;startAttempt();}else{err.textContent=r.msg;b.disabled=false;}});
+  }
+  else if(a==='retry'){att++;startAttempt();}
+  else if(a==='copy'){const b=e.target,done=()=>b.textContent='COPIED!';
+    const old=()=>{const t=document.createElement('textarea');t.value=code;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(_){}t.remove();done();};
+    navigator.clipboard?navigator.clipboard.writeText(code).then(done,old):old();}
+});
+$('#ov').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){const b=$('#ov [data-a="start"]');if(b)b.click();}});
+function fit(){const r=$('#stage').getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),w=$('#wrap');w.style.width=W*s+'px';w.style.height=H*s+'px';
+  const wr=w.getBoundingClientRect();
+  $('#floor').style.top=(wr.top+(H-86)*s)+'px';
+  for(const e of [document.querySelector('header'),$('#prog')]){e.style.left=(wr.left+10)+'px';e.style.right='auto';e.style.width=(wr.width-20)+'px';}}   // floor starts exactly where the game floor starts
+// full-screen brick wall (tile drawn once)
+(function(){const t=document.createElement('canvas');t.width=80;t.height=40;const g=t.getContext('2d');g.fillStyle='#7a6c5d';g.fillRect(0,0,80,40);
+  for(let r=0;r<2;r++)for(let c=-1;c<3;c++){g.fillStyle=(r+c)%2?'#6a3023':'#612a1e';g.fillRect(c*40+(r%2?20:0)+1,r*20+1,38,18);}
+  document.body.style.backgroundImage='url('+t.toDataURL()+')';})();
+addEventListener('resize',()=>{setSize();if(cur&&st==='play')cur.yL=stackTop()-ING[cur.i].h;fit();});
+
+/* ===== Init ===== */
+$('#prog').innerHTML=ING.map((g,i)=>`<span>${i+1}<b>${g.s}</b></span>`).join('');
+fit();ui();
+showWelcome();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
